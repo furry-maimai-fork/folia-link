@@ -8,6 +8,6 @@
   "main": "index.cjs",
   "client": "client.mjs",
   "preview": "preview.jpg",
-  "permissions": ["playback.read", "playback.control", "filesystem.data", "visualizer.mode", "visualizer.background"],
+  "permissions": ["playback.read", "playback.control", "filesystem.data", "visualizer.mode", "visualizer.background", "visualizer.tuning", "visualizer.animationIntensity"],
   "folia": ">=0.8.2"
 }

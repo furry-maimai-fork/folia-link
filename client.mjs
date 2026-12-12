@@ -58,17 +58,23 @@ const trackKeyOf = (song) => {
  */
 const buildStyles = (folium) => {
     const visualizer = folium.visualizer;
-    const toItems = (list) => (Array.isArray(list) ? list : [])
-        .map(item => ({
-            id: String(item?.id ?? ''),
-            label: String(item?.label ?? item?.id ?? ''),
-            kind: item?.kind === 'mod' ? 'mod' : 'builtin',
-        }))
+    const toItems = (list, withTuning = false) => (Array.isArray(list) ? list : [])
+        .map(item => {
+            const tuningCount = withTuning && item?.tuning && typeof item.tuning === 'object'
+                ? Object.keys(item.tuning).length
+                : 0;
+            return {
+                id: String(item?.id ?? ''),
+                label: String(item?.label ?? item?.id ?? ''),
+                kind: item?.kind === 'mod' ? 'mod' : 'builtin',
+                ...(withTuning ? { tunable: tuningCount > 0, tuningCount } : {}),
+            };
+        })
         .filter(item => item.id);
-    const styles = { mode: '', modes: [], background: '', backgrounds: [] };
+    const styles = { mode: '', modes: [], background: '', backgrounds: [], intensity: 'normal' };
     try {
         if (visualizer?.getMode) styles.mode = String(visualizer.getMode() ?? '');
-        if (visualizer?.listModes) styles.modes = toItems(visualizer.listModes());
+        if (visualizer?.listModes) styles.modes = toItems(visualizer.listModes(), true);
     } catch (error) {
         folium.log.warn('[Link] 读歌词样式失败', error);
     }
@@ -77,6 +83,11 @@ const buildStyles = (folium) => {
         if (visualizer?.listBackgrounds) styles.backgrounds = toItems(visualizer.listBackgrounds());
     } catch (error) {
         folium.log.warn('[Link] 读背景样式失败', error);
+    }
+    try {
+        if (visualizer?.getAnimationIntensity) styles.intensity = String(visualizer.getAnimationIntensity() ?? 'normal');
+    } catch (error) {
+        folium.log.warn('[Link] 读动画强度失败', error);
     }
     return styles;
 };
@@ -316,6 +327,29 @@ const runCommand = async (folium, entry) => {
         case 'setBackground': {
             const result = folium.visualizer?.setBackground?.(String(value ?? ''));
             if (result && result.ok === false) folium.log.warn(`[Link] 换背景被拒绝：${result.reason}`);
+            break;
+        }
+        case 'setIntensity': {
+            const result = folium.visualizer?.setAnimationIntensity?.(String(value ?? 'normal'));
+            if (result && result.ok === false) folium.log.warn(`[Link] 改动画强度被拒绝：${result.reason}`);
+            break;
+        }
+        case 'resetStyle': {
+            // 恢复默认：当前内置样式的每个可调参数写回 defaultValue，动画强度回到「标准」。
+            const visualizer = folium.visualizer;
+            const mode = String(visualizer?.getMode?.() ?? '');
+            const info = visualizer?.listModes?.().find(item => item.id === mode);
+            const tuning = info?.tuning && typeof info.tuning === 'object' ? info.tuning : {};
+            const patch = {};
+            for (const [key, meta] of Object.entries(tuning)) {
+                if (meta && meta.defaultValue !== undefined) patch[key] = meta.defaultValue;
+            }
+            if (Object.keys(patch).length > 0) {
+                const result = visualizer.setTuning(mode, patch);
+                if (result && result.ok === false) folium.log.warn(`[Link] 恢复默认参数被拒绝：${result.reason}`);
+            }
+            const intensity = visualizer?.setAnimationIntensity?.('normal');
+            if (intensity && intensity.ok === false) folium.log.warn(`[Link] 恢复动画强度被拒绝：${intensity.reason}`);
             break;
         }
         default:
