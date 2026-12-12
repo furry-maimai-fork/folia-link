@@ -44,27 +44,6 @@ https://dl.folia-ce.cn/?h=<局域网IP>&p=<端口>&c=<6 位配对码>&n=<电脑�
 **模组的总开关用 Folia 自己的模组面板**：禁用模组就不会启动服务；面板里只剩两个权限开关
 （允许手机控制、允许新的手机配对）和端口。
 
-### 让 App Link 免选择（可选，需要能放服务器文件）
-
-在 `https://dl.folia-ce.cn/.well-known/assetlinks.json` 放：
-
-```json
-[
-  {
-    "relation": ["delegate_permission/common.handle_all_urls"],
-    "target": {
-      "namespace": "android_app",
-      "package_name": "folia.maimai.cn",
-      "sha256_cert_fingerprints": [
-        "BC:10:0C:6E:08:EA:C6:12:44:3D:9C:96:FC:72:9A:F4:48:FD:EC:8F:E0:D3:4A:AC:B8:04:1F:57:18:ED:50:DA"
-      ]
-    }
-  }
-]
-```
-
-（`content-type: application/json`、不带重定向；换了签名证书要把指纹一起换。）
-
 Windows 第一次监听端口会弹防火墙提示，选「允许专用网络」。如果连不上，先确认：
 电脑的 `45871` 没被占用、手机和电脑在同一网段、防火墙放行了。
 
