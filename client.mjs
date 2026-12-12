@@ -71,12 +71,17 @@ const buildStyles = (folium) => {
             };
         })
         .filter(item => item.id);
-    const styles = { mode: '', modes: [], background: '', backgrounds: [], intensity: 'normal' };
+    const styles = { mode: '', modes: [], background: '', backgrounds: [], intensity: 'normal', tuningValues: {} };
     try {
         if (visualizer?.getMode) styles.mode = String(visualizer.getMode() ?? '');
         if (visualizer?.listModes) styles.modes = toItems(visualizer.listModes(), true);
     } catch (error) {
         folium.log.warn('[Link] 读歌词样式失败', error);
+    }
+    try {
+        if (visualizer?.getTuning && styles.mode) styles.tuningValues = visualizer.getTuning(styles.mode) || {};
+    } catch (error) {
+        folium.log.warn('[Link] 读样式参数失败', error);
     }
     try {
         if (visualizer?.getBackground) styles.background = String(visualizer.getBackground() ?? '');
@@ -332,6 +337,17 @@ const runCommand = async (folium, entry) => {
         case 'setIntensity': {
             const result = folium.visualizer?.setAnimationIntensity?.(String(value ?? 'normal'));
             if (result && result.ok === false) folium.log.warn(`[Link] 改动画强度被拒绝：${result.reason}`);
+            break;
+        }
+        case 'setTuning': {
+            // 手机「更多设置」里拖参数：value = { mode, patch }
+            const payload = value && typeof value === 'object' ? value : {};
+            const mode = String(payload.mode ?? '');
+            const patch = payload.patch && typeof payload.patch === 'object' ? payload.patch : null;
+            if (mode && patch && folium.visualizer?.setTuning) {
+                const result = folium.visualizer.setTuning(mode, patch);
+                if (result && result.ok === false) folium.log.warn(`[Link] 改样式参数被拒绝：${result.reason}`);
+            }
             break;
         }
         case 'resetStyle': {
