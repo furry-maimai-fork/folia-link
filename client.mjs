@@ -109,7 +109,37 @@ const buildSnapshot = (folium) => {
         liked: Boolean(playback?.liked),
         canLike: Boolean(playback?.canLike),
         lyric,
+        // 电脑正在用的主题：手机在「电脑版」下直接套用，不再自己生成。
+        theme: buildTheme(folium),
     };
+};
+
+/**
+ * 电脑上正在用的主题（强调色 + 关键词高亮色）。
+ *
+ * 手机在「电脑版」下直接用这一份，不再自己生成 AI 主题——电脑那边是用户挑过的，
+ * 两边颜色一致才不会让人觉得「换了个 App」。老宿主没有 `folium.theme.getCurrent` 就回 null。
+ */
+const buildTheme = (folium) => {
+    try {
+        const theme = folium.theme?.getCurrent?.() ?? null;
+        if (!theme) return null;
+        const words = Array.isArray(theme.wordColors) ? theme.wordColors.slice(0, 80) : [];
+        return {
+            name: String(theme.name ?? ''),
+            accentColor: String(theme.accentColor ?? ''),
+            primaryColor: String(theme.primaryColor ?? ''),
+            secondaryColor: String(theme.secondaryColor ?? ''),
+            backgroundColor: String(theme.backgroundColor ?? ''),
+            isDaylight: Boolean(theme.isDaylight),
+            wordColors: words
+                .map(entry => ({ word: String(entry?.word ?? ''), color: String(entry?.color ?? '') }))
+                .filter(entry => entry.word && entry.color),
+        };
+    } catch (error) {
+        folium.log?.warn?.('[Link] 读主题失败（宿主可能没有 folium.theme）', error);
+        return null;
+    }
 };
 
 /**
@@ -557,7 +587,12 @@ export default function activate(folium) {
      */
     let lastLyricsKey = '';
     let lyricsBusy = false;
-    const pushLyrics = () => {
+    /** 最近一次推出去的歌词版本，以及等手机回执的计时（握手）。 */
+    let pendingLyricsRev = 0;
+    let pendingLyricsAt = 0;
+    let lyricsAttempts = 0;
+
+    const pushLyrics = (force = false) => {
         if (lyricsBusy) return;
         let doc = null;
         try {
@@ -570,10 +605,18 @@ export default function activate(folium) {
         const first = doc.lines[0]?.s ?? 0;
         const last = doc.lines[doc.lines.length - 1]?.s ?? 0;
         const key = `${doc.key}|${doc.lines.length}|${first}|${last}`;
-        if (key === lastLyricsKey) return;
+        if (!force && key === lastLyricsKey) return;
         lastLyricsKey = key;
         lyricsBusy = true;
         folium.rpc.call('lyrics', doc)
+            .then((answer) => {
+                const rev = Number(answer?.rev) || 0;
+                if (rev > 0) {
+                    pendingLyricsRev = rev;
+                    pendingLyricsAt = Date.now();
+                    lyricsAttempts = 0;
+                }
+            })
             .catch(error => {
                 log.warn('[Link] 推歌词失败', error);
                 lastLyricsKey = ''; // 失败就允许下一轮重试
@@ -582,8 +625,40 @@ export default function activate(folium) {
                 lyricsBusy = false;
             });
     };
+
+    /*
+     * 握手：手机收到歌词会 POST /api/ack 回执。4 秒没回执就重推一次，最多 3 次。
+     * 目的不是「确认送达」好看，而是手机切歌太快/断开重连时，丢的那份能自己补上。
+     */
+    const checkLyricsAck = async () => {
+        if (!pendingLyricsRev || lyricsBusy) return;
+        let ack = null;
+        try {
+            ack = await folium.rpc.call('ackState');
+        } catch {
+            return;
+        }
+        if ((Number(ack?.lyrics) || 0) >= pendingLyricsRev) {
+            pendingLyricsRev = 0;
+            return;
+        }
+        if (Date.now() - pendingLyricsAt < 4000) return;
+        if (lyricsAttempts >= 3) {
+            log.warn(`[Link] 歌词 rev ${pendingLyricsRev} 没有收到手机回执，放弃重推`);
+            pendingLyricsRev = 0;
+            return;
+        }
+        lyricsAttempts += 1;
+        pendingLyricsAt = Date.now();
+        log.info(`[Link] 歌词没有回执，第 ${lyricsAttempts} 次重推`);
+        pushLyrics(true);
+    };
+
     pushLyrics();
-    const lyricsTimer = setInterval(pushLyrics, QUEUE_CHECK_MS);
+    const lyricsTimer = setInterval(() => {
+        pushLyrics();
+        void checkLyricsAck();
+    }, QUEUE_CHECK_MS);
     // 用户手动换了歌词/歌词源重新加载：立刻重推，不用等下一轮。
     try {
         folium.events?.on?.('lyrics.loaded', () => {

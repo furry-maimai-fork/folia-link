@@ -152,7 +152,8 @@ const main = async () => {
             { s: 1, e: 2, t: '二', w: [] },
         ],
     });
-    assert.deepStrictEqual(lyricPushed, { ok: true });
+    assert.strictEqual(lyricPushed.ok, true);
+    assert.ok(Number(lyricPushed.rev) > 0, '推歌词应回一个版本号（手机据此回执）');
     const lyricAnswer = await get(port, '/api/lyrics', token);
     assert.strictEqual(lyricAnswer.status, 200);
     assert.strictEqual(JSON.parse(lyricAnswer.text).lines.length, 2);

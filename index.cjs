@@ -101,9 +101,12 @@ module.exports = function activate(api) {
 
     /** 电脑上正在显示的歌词：换歌或歌词变了才推，App 按版本号来取。 */
     api.rpc.handle('lyrics', (payload) => {
-        server.setLyrics(payload);
-        return { ok: true };
+        const rev = server.setLyrics(payload);
+        return { ok: true, rev: rev ?? null };
     });
+
+    /** 手机回执状态：客户端据此判断歌词/队列要不要重推（握手）。 */
+    api.rpc.handle('ackState', () => server.ackState());
 
     api.rpc.handle('rotate', () => {
         server.rotateCode();

@@ -204,6 +204,14 @@ const main = async () => {
     assert.strictEqual(noTokenLyrics.status, 401);
     console.log('ok  歌词接口同样要 token');
 
+    // 握手：手机收到歌词后回执，电脑据此判断要不要重推
+    const ackAnswer = await call(port, 'POST', '/api/ack', { token, body: { kind: 'lyrics', rev: 3 } });
+    assert.strictEqual(ackAnswer.status, 200);
+    assert.strictEqual(server.ackState().lyrics, 3, '回执版本要记下来');
+    const ackUnauthorized = await call(port, 'POST', '/api/ack', { body: { kind: 'lyrics', rev: 4 } });
+    assert.strictEqual(ackUnauthorized.status, 401);
+    console.log('ok  歌词回执（握手）');
+
     const sse = await readSseFrame(port, token);
     assert.strictEqual(sse.track.title, '测试曲目', 'SSE 第一帧应是完整快照');
     console.log('ok  SSE 推到手机');
