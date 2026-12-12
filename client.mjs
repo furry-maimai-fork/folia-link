@@ -35,6 +35,52 @@ const wordList = (line) => {
     }));
 };
 
+/**
+ * 曲目 key：状态和歌词必须用同一个算法，否则手机会把「同一首歌」判成两首（歌词永远贴不上）。
+ *
+ * `song.ref` / `song.id` 可能是空字符串（本地文件、某些平台），空字符串不能当 key：
+ * 之前 `??` 只兜 null，空串会原样变成 key，手机那边又用「标题|歌手」兜底，两边对不上。
+ */
+const trackKeyOf = (song) => {
+    const raw = String(song?.ref ?? song?.id ?? '').trim();
+    if (raw) return raw;
+    const title = String(song?.title ?? '').trim();
+    const artist = String(song?.artist ?? '').trim();
+    return title || artist ? `${title}|${artist}` : '';
+};
+
+/**
+ * 电脑上可选的歌词样式与背景，连同当前选中的那一个一起给手机。
+ *
+ * `listModes()` / `listBackgrounds()` 是 Folium 1.8/1.9 的只读接口，不需要权限；
+ * 手机在联动设置里直接列出来，点一个就把 `setStyle` / `setBackground` 命令发回来。
+ * 老宿主没有这两个接口时返回空列表，手机那边显示「电脑端模组版本太旧」。
+ */
+const buildStyles = (folium) => {
+    const visualizer = folium.visualizer;
+    const toItems = (list) => (Array.isArray(list) ? list : [])
+        .map(item => ({
+            id: String(item?.id ?? ''),
+            label: String(item?.label ?? item?.id ?? ''),
+            kind: item?.kind === 'mod' ? 'mod' : 'builtin',
+        }))
+        .filter(item => item.id);
+    const styles = { mode: '', modes: [], background: '', backgrounds: [] };
+    try {
+        if (visualizer?.getMode) styles.mode = String(visualizer.getMode() ?? '');
+        if (visualizer?.listModes) styles.modes = toItems(visualizer.listModes());
+    } catch (error) {
+        folium.log.warn('[Link] 读歌词样式失败', error);
+    }
+    try {
+        if (visualizer?.getBackground) styles.background = String(visualizer.getBackground() ?? '');
+        if (visualizer?.listBackgrounds) styles.backgrounds = toItems(visualizer.listBackgrounds());
+    } catch (error) {
+        folium.log.warn('[Link] 读背景样式失败', error);
+    }
+    return styles;
+};
+
 const buildSnapshot = (folium) => {
     const now = Date.now();
     let playback = null;
@@ -92,7 +138,7 @@ const buildSnapshot = (folium) => {
         at: now,
         track: song
             ? {
-                key: String(song.ref ?? song.id ?? `${song.title}|${song.artist}`),
+                key: trackKeyOf(song),
                 title: String(song.title ?? ''),
                 artist: String(song.artist ?? ''),
                 album: song.album ? String(song.album) : '',
@@ -111,6 +157,8 @@ const buildSnapshot = (folium) => {
         lyric,
         // 电脑正在用的主题：手机在「电脑版」下直接套用，不再自己生成。
         theme: buildTheme(folium),
+        // 电脑上所有的歌词样式与背景，手机联动设置里直接列出来改。
+        styles: buildStyles(folium),
     };
 };
 
@@ -176,7 +224,7 @@ const buildLyrics = (folium) => {
         song = null;
     }
     return {
-        key: String(song?.ref ?? song?.id ?? `${song?.title ?? ''}|${song?.artist ?? ''}`),
+        key: trackKeyOf(song),
         title: String(song?.title ?? ''),
         artist: String(song?.artist ?? ''),
         lines: mapped,
@@ -259,6 +307,17 @@ const runCommand = async (folium, entry) => {
         case 'loop':
             if (value === 'off' || value === 'all' || value === 'one') playback.setLoopMode(value);
             break;
+        case 'setStyle': {
+            // 手机联动设置里点了某个歌词样式：和用户在电脑面板里点一样。
+            const result = folium.visualizer?.setMode?.(String(value ?? ''));
+            if (result && result.ok === false) folium.log.warn(`[Link] 换歌词样式被拒绝：${result.reason}`);
+            break;
+        }
+        case 'setBackground': {
+            const result = folium.visualizer?.setBackground?.(String(value ?? ''));
+            if (result && result.ok === false) folium.log.warn(`[Link] 换背景被拒绝：${result.reason}`);
+            break;
+        }
         default:
             folium.log.warn(`[Link] 不认识的命令：${cmd}`);
     }
@@ -510,6 +569,23 @@ export default function activate(folium) {
         settingsPanel: (container, ctx) => mountPanel(folium, section, container, ctx),
     });
 
+    /*
+     * 同一个面板再挂到「播放右下角」的播放器面板上：配对码/二维码不藏在
+     * 设置 → 模组 里，打开播放器面板就能看到、就能改设置。
+     */
+    let panelHandle = null;
+    try {
+        panelHandle = folium.registries.playerPanelTabs?.register({
+            id: 'link',
+            label: { 'zh-CN': '安卓遥控器', en: 'Android Remote' },
+            icon: 'smartphone',
+            order: 420,
+            mount: (container, ctx) => mountPanel(folium, section, container, ctx),
+        });
+    } catch (error) {
+        log.warn('[Link] 注册播放器面板失败（宿主可能没有 playerPanelTabs）', error);
+    }
+
     const pushPrefs = () => {
         folium.rpc.call('prefs', section.settings.get()).catch(error => log.warn('[Link] 同步设置失败', error));
     };
@@ -705,5 +781,10 @@ export default function activate(folium) {
         clearInterval(lyricsTimer);
         clearInterval(pollTimer);
         stopPrefs?.();
+        try {
+            panelHandle?.unregister?.();
+        } catch {
+            /* 宿主会在模组停止时自己清掉 */
+        }
     };
 }

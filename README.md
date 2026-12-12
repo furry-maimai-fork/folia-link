@@ -8,10 +8,11 @@
 ## 现在能做什么
 
 - 曲目与进度：标题、歌手、播放态、位置（手机本地外推，不等推送）
-- 歌词：手机用自己的匹配结果，动画就是原来那套（不需要模组传歌词）
+- 歌词：电脑把屏幕上那份（含逐字时间、翻译）整份发给手机，手机收到后回执；丢包自动重推，手机 6 秒没收到会自己兜底
 - 进度条：在原版播放页/墙面上拖动，松手把 `seek` 发给电脑
 - 控制：播放/暂停、上一首、下一首、打乱、静音、音量
 - 队列：完整队列（最多 1000 首），在 App 的「队列」页里，点一条直接让电脑播那首
+- 电脑样式：所有歌词样式、背景（含模组提供的）连同当前选择一起推给手机；手机「设置 → Folia 联动 → 电脑样式」里点一下，电脑立刻切过去
 - 配对：6 位码 + 一条 https 二维码链接（App 扫了直连，浏览器扫了进下载页）；一个码只能配一台手机、配对成功立刻换码；token 30 天
 - 权限：可以单开关掉「允许手机控制」（只剩看），或关掉「允许新配对」
 
@@ -50,7 +51,7 @@ Windows 第一次监听端口会弹防火墙提示，选「允许专用网络」
 ## 结构
 
 ```
-mod.json           模组声明（permissions: playback.read / playback.control / filesystem.data）
+mod.json           模组声明（permissions: playback.read / playback.control / filesystem.data / visualizer.mode / visualizer.background）
 index.cjs          主进程入口：起服务、转发快照与队列、排队命令
 client.mjs         渲染进程入口：读播放状态做快照、读完整队列、执行命令、画设置面板
 lib/server.cjs     局域网 HTTP 服务（配对 / 状态 / 队列 / SSE / 命令 / 配对链接）
@@ -66,13 +67,13 @@ test/              无头测试：服务端、主进程入口、设置面板
 |---|---|---|
 | GET | `/api/ping` | 要不要配对、有没有开控制权 |
 | POST | `/api/pair` | `{code}` → `{token}`；配对成功即换码 |
-| GET | `/api/state` | 当前快照（曲目/进度/播放态 + 队列版本号），需要 `x-folia-token` |
+| GET | `/api/state` | 当前快照（曲目/进度/播放态 + 队列版本号 + 电脑样式列表），需要 `x-folia-token` |
 | GET | `/api/queue` | 完整队列 `{rev, index, kind, items[{index,title,artist}]}` |
 | GET | `/api/events` | 快照的 SSE 流（可选，App 现在用轮询） |
 | POST | `/api/cmd` | `{cmd, value}`，进队列等客户端取走 |
 | GET | `/api/handoff` | 流转播放（未实现，先回 501） |
 
-命令：`play` `pause` `toggle` `next` `prev` `seek` `seekLyric` `mute` `volume` `playIndex` `shuffle` `like` `loop`。
+命令：`play` `pause` `toggle` `next` `prev` `seek` `seekLyric` `mute` `volume` `playIndex` `shuffle` `like` `loop` `setStyle` `setBackground`。
 
 状态由渲染进程每 750ms 通过 `rpc.call('state', snapshot)` 推给主进程；队列只在
 `version`/`currentIndex`/条数变化时整份推一次（`rpc.call('queue', …)`），App 打开队列页才取。
