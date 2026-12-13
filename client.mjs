@@ -383,6 +383,9 @@ const mountPanel = (folium, section, container, ctx) => {
     root.style.cssText = 'display:flex;flex-direction:column;gap:14px;padding:4px 0;color:var(--folium-primary,#e9e9ee);font-size:13px;';
     container.appendChild(root);
 
+    // 面板开着才允许配对：关掉面板 /api/pair 直接拒绝，别人不能趁服务在后台一直猜码。
+    folium.rpc.call('pairWindow', true).catch(error => folium.log.warn('[Link] 打开配对窗口失败', error));
+
     const el = (tag, css, text) => {
         const node = doc.createElement(tag);
         if (css) node.style.cssText = css;
@@ -543,6 +546,7 @@ const mountPanel = (folium, section, container, ctx) => {
     const stopTimer = ctx.every(2000, refresh);
 
     return () => {
+        folium.rpc.call('pairWindow', false).catch(() => undefined);
         stopSettings?.();
         stopTimer?.();
         root.remove();

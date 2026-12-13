@@ -21,7 +21,7 @@ const STATUS = {
     allowControl: true,
     allowPair: true,
     qr: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="M1 1h8v8h-8z"/></svg>',
-    linkUrl: 'https://dl.folia-ce.cn/?h=192.168.1.5&p=47123&c=246810&n=PC',
+    linkUrl: 'https://dl.folia-ce.cn/#h=192.168.1.5&p=47123&c=246810&n=PC',
 };
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));

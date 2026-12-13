@@ -95,7 +95,7 @@ const main = async () => {
     const status = await handlers.get('status')();
     assert.strictEqual(status.running, true, '模组被启用时服务就该起来');
     assert.ok(status.qr.startsWith('<svg'), '状态里应带回二维码 SVG');
-    assert.ok(status.linkUrl.startsWith('https://dl.folia-ce.cn/?'), '二维码内容应是下载页链接');
+    assert.ok(status.linkUrl.startsWith('https://dl.folia-ce.cn/#'), '二维码内容应是下载页链接，参数放 # 后面');
     assert.ok(status.linkUrl.includes('h=') && status.linkUrl.includes('c='), '链接里要带局域网地址和配对码');
     const port = status.port;
     console.log(`ok  服务由 index.cjs 起在 ${port}，二维码是 ${status.linkUrl}`);
@@ -115,6 +115,7 @@ const main = async () => {
     assert.deepStrictEqual(pushed, { ok: true });
     console.log('ok  状态从 rpc 进到服务');
 
+    await handlers.get('pairWindow')(true);
     const pair = await post(port, '/api/pair', { code: status.code });
     assert.strictEqual(pair.status, 200);
     const token = pair.json.token;
@@ -175,6 +176,7 @@ const main = async () => {
 
     // 不允许控制时，命令必须被拒（这个开关仍然在面板上）。
     const movedPort = moved.port;
+    await handlers.get('pairWindow')(true);
     const token2 = (await post(movedPort, '/api/pair', { code: (await handlers.get('status')()).code })).json.token;
     await handlers.get('prefs')({ allowControl: false });
     const blocked = await post(movedPort, '/api/cmd', { cmd: 'next' }, token2);

@@ -131,7 +131,15 @@ const main = async () => {
     assert.strictEqual(badPair.status, 403, '错的配对码应被拒绝');
     console.log('ok  错码被拒');
 
+    // 配对窗口：面板没开时 /api/pair 必须拒绝；打开后才允许配对。
+    const closedPair = await call(port, 'POST', '/api/pair', { body: { code: '000000' } });
+    assert.strictEqual(closedPair.status, 403);
+    assert.strictEqual(closedPair.json.error, 'pair-window-closed', '面板没开时不能配对');
+    server.setPairWindow(true);
+    console.log('ok  配对窗口只在打开时允许配对');
+
     const statusNow = server.status();
+    assert.ok(statusNow.linkUrl.startsWith('https://dl.folia-ce.cn/#'), '二维码参数应放在 # 片段里');
     const goodPair = await call(port, 'POST', '/api/pair', { body: { code: statusNow.code } });
     assert.strictEqual(goodPair.status, 200);
     const token = goodPair.json.token;
@@ -235,6 +243,20 @@ const main = async () => {
     const decoded = decodeQr(svg);
     assert.strictEqual(decoded, downloadUrl, '下载二维码扫出来应正好是下载地址');
     console.log(`ok  下载二维码可解：${decoded}`);
+
+    // 连续猜错 5 次：立刻换码并暂停配对，避免 6 位码被穷举。
+    server.setPairWindow(true);
+    const bruteCode = server.status().code;
+    const wrongBase = (Number(bruteCode) + 1) % 1000000;
+    let lastBrute;
+    for (let i = 0; i < 5; i += 1) {
+        const wrong = String((wrongBase + i) % 1000000).padStart(6, '0');
+        lastBrute = await call(port, 'POST', '/api/pair', { body: { code: wrong } });
+    }
+    assert.strictEqual(lastBrute.status, 429, '连续猜错后应暂停配对');
+    assert.ok(server.status().pairBlockedUntil > Date.now(), '应记录封禁截止时间');
+    assert.notStrictEqual(server.status().code, bruteCode, '连续猜错后应换码');
+    console.log('ok  连续猜错换码并暂停配对');
 
     server.rotateCode();
     const rotated = server.status().code;

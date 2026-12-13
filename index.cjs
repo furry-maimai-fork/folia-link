@@ -108,6 +108,12 @@ module.exports = function activate(api) {
     /** 手机回执状态：客户端据此判断歌词/队列要不要重推（握手）。 */
     api.rpc.handle('ackState', () => server.ackState());
 
+    /** 设置面板打开/关闭时开关配对窗口：面板没开时 /api/pair 直接拒绝。 */
+    api.rpc.handle('pairWindow', (open) => {
+        const value = server.setPairWindow(Boolean(open));
+        return { ok: true, open: value };
+    });
+
     api.rpc.handle('rotate', () => {
         server.rotateCode();
         return describe();
