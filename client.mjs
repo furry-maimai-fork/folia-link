@@ -158,6 +158,7 @@ const buildSnapshot = (folium) => {
                 title: String(song.title ?? ''),
                 artist: String(song.artist ?? ''),
                 album: song.album ? String(song.album) : '',
+                cover: song.coverUrl ? String(song.coverUrl) : '',
                 source: song.source ? String(song.source) : '',
             }
             : null,
