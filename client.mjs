@@ -175,8 +175,6 @@ const buildSnapshot = (folium) => {
         theme: buildTheme(folium),
         // 电脑上所有的歌词样式与背景，手机联动设置里直接列出来改。
         styles: buildStyles(folium),
-        // 电脑 UI 的当前语言（Folia 会把 html lang 同步成 en/zh-CN/zh-TW/in/vi）。
-        locale: (typeof document !== 'undefined' && document.documentElement.lang) || '',
     };
 };
 
