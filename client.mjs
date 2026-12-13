@@ -378,6 +378,14 @@ const mountPanel = (folium, section, container, ctx) => {
     const doc = container.ownerDocument || document;
     let status = null;
     let busy = false;
+    /** 面板文案：Folium 2 读 mod 自己的 locales；老宿主没有 i18n 就回退中文。 */
+    const tr = (key, fallback, params) => {
+        try {
+            return folium.i18n?.text?.(key, params) || fallback;
+        } catch {
+            return fallback;
+        }
+    };
 
     const root = doc.createElement('div');
     root.style.cssText = 'display:flex;flex-direction:column;gap:14px;padding:4px 0;color:var(--folium-primary,#e9e9ee);font-size:13px;';
@@ -395,7 +403,7 @@ const mountPanel = (folium, section, container, ctx) => {
 
     const head = el('div', 'display:flex;flex-wrap:wrap;align-items:center;gap:10px;');
     const dot = el('span', 'width:8px;height:8px;border-radius:999px;background:#6b6b76;');
-    const summary = el('span', 'font-weight:600;', '正在读取…');
+    const summary = el('span', 'font-weight:600;', tr('panel.reading', '正在读取…'));
     const detail = el('span', 'opacity:.65;font-size:12px;');
     head.append(dot, summary, detail);
 
@@ -405,9 +413,9 @@ const mountPanel = (folium, section, container, ctx) => {
      */
     const steps = el('ol', 'margin:0;padding-left:18px;font-size:11.5px;line-height:1.7;opacity:.82;');
     [
-        '手机扫下面这张码：装了 Folia Lite 会直接打开 App 并连上这台电脑。',
-        '还没装？同一张码用相机（浏览器）扫，打开的就是下载页，装完再扫一次。',
-        '也可以手输下面这 6 位配对码：App 里「设置 → Folia 联动 → 电脑版 → 扫描」。',
+        tr('panel.step1', '手机扫下面这张码：装了 Folia Lite 会直接打开 App 并连上这台电脑。'),
+        tr('panel.step2', '还没装？同一张码用相机（浏览器）扫，打开的就是下载页，装完再扫一次。'),
+        tr('panel.step3', '也可以手输下面这 6 位配对码：App 里「设置 → Folia 联动 → 电脑版 → 扫描」。'),
     ].forEach(text => steps.appendChild(el('li', '', text)));
 
     const body = el('div', 'display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start;');
@@ -415,9 +423,9 @@ const mountPanel = (folium, section, container, ctx) => {
     const side = el('div', 'display:flex;flex-direction:column;gap:8px;min-width:240px;');
     body.append(qrBox, side);
 
-    const codeLine = el('div', 'font-size:11px;letter-spacing:.06em;opacity:.6;', '配对码');
+    const codeLine = el('div', 'font-size:11px;letter-spacing:.06em;opacity:.6;', tr('panel.codeLabel', '配对码'));
     const codeText = el('div', 'font-size:30px;font-weight:700;letter-spacing:.22em;font-variant-numeric:tabular-nums;', '······');
-    const hint = el('div', 'font-size:11px;opacity:.6;', '手机连同一个 Wi-Fi；这 6 位码 5 分钟内有效，配对成功后自动换一个。');
+    const hint = el('div', 'font-size:11px;opacity:.6;', tr('panel.codeHint', '手机连同一个 Wi-Fi；这 6 位码 5 分钟内有效，配对成功后自动换一个。'));
     side.append(codeLine, codeText, hint);
 
     const buttons = el('div', 'display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;');
@@ -437,7 +445,7 @@ const mountPanel = (folium, section, container, ctx) => {
                 await onClick();
             } catch (error) {
                 folium.log.warn(`[Link] ${label} 失败`, error);
-                folium.ui?.toast?.(`${label}失败：${error?.message || error}`, { type: 'error' });
+                folium.ui?.toast?.(tr('panel.actionFailed', `${label}失败：${error?.message || error}`, { action: label, error: String(error?.message || error) }), { type: 'error' });
             } finally {
                 busy = false;
                 node.style.opacity = '';
@@ -448,14 +456,14 @@ const mountPanel = (folium, section, container, ctx) => {
         return node;
     };
 
-    button('换一个配对码', async () => {
+    button(tr('panel.rotate', '换一个配对码'), async () => {
         status = await folium.rpc.call('rotate');
     });
-    button('清空所有配对', async () => {
+    button(tr('panel.clear', '清空所有配对'), async () => {
         status = await folium.rpc.call('revoke');
-        folium.ui?.toast?.('已清空配对，手机需要重新扫码', { type: 'success', durationMs: 3500 });
+        folium.ui?.toast?.(tr('panel.clearedToast', '已清空配对，手机需要重新扫码'), { type: 'success', durationMs: 3500 });
     });
-    button('重启服务', async () => {
+    button(tr('panel.restart', '重启服务'), async () => {
         status = await folium.rpc.call('restart');
     });
 
@@ -478,8 +486,8 @@ const mountPanel = (folium, section, container, ctx) => {
      * 总开关不在这里：模组开不开由 Folia 自己的模组面板决定（禁用模组就整段不跑，
      * activate 不执行、onDispose 收掉服务）。这里只留两个「联动本身」的权限开关。
      */
-    const inputControl = toggleRow('allowControl', '允许手机控制播放', '关掉后手机只能看歌词和进度，不能暂停、切歌、改音量。');
-    const inputPair = toggleRow('allowPair', '允许新的手机配对', '关掉后已经配对的手机还能用，新的码不再生效。');
+    const inputControl = toggleRow('allowControl', tr('panel.allowControl', '允许手机控制播放'), tr('panel.allowControlHint', '关掉后手机只能看歌词和进度，不能暂停、切歌、改音量。'));
+    const inputPair = toggleRow('allowPair', tr('panel.allowPair', '允许新的手机配对'), tr('panel.allowPairHint', '关掉后已经配对的手机还能用，新的码不再生效。'));
 
     root.append(head, steps, body, buttons, prefsBox);
 
@@ -487,10 +495,14 @@ const mountPanel = (folium, section, container, ctx) => {
         if (!status) return;
         const running = Boolean(status.running);
         dot.style.background = running ? '#4ade80' : '#6b6b76';
-        summary.textContent = running ? '局域网服务运行中' : '没有运行';
+        summary.textContent = running ? tr('panel.running', '局域网服务运行中') : tr('panel.stopped', '没有运行');
         detail.textContent = running
-            ? `端口 ${status.port} · 已配对 ${status.paired} · 在线 ${status.clients}`
-            : '启动失败，检查端口和防火墙';
+            ? tr('panel.detailRunning', `端口 ${status.port} · 已配对 ${status.paired} · 在线 ${status.clients}`, {
+                port: status.port,
+                paired: status.paired,
+                clients: status.clients,
+            })
+            : tr('panel.detailStopped', '启动失败，检查端口和防火墙');
         codeText.textContent = running ? (status.code || '······') : '······';
         /*
          * 原生表单（宿主不用自绘面板时看到的就是它）里也要有配对信息：
@@ -513,12 +525,15 @@ const mountPanel = (folium, section, container, ctx) => {
             }
         } else {
             qrBox.textContent = '';
-            qrBox.appendChild(el('div', 'font-size:12px;opacity:.75;color:#333;text-align:center;', '服务没开，没有二维码'));
+            qrBox.appendChild(el('div', 'font-size:12px;opacity:.75;color:#333;text-align:center;', tr('panel.noQr', '服务没开，没有二维码')));
         }
         const secondsLeft = Math.max(0, Math.round((status.codeExpiresInMs || 0) / 1000));
         hint.textContent = running
-            ? `手机连同一个 Wi-Fi；这 6 位码 ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')} 后失效，配对成功后自动换一个。`
-            : '服务没开时手机连不上；先检查端口有没有被别的程序占用。';
+            ? tr('panel.expires', `手机连同一个 Wi-Fi；这 6 位码 ${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')} 后失效，配对成功后自动换一个。`, {
+                m: Math.floor(secondsLeft / 60),
+                s: String(secondsLeft % 60).padStart(2, '0'),
+            })
+            : tr('panel.expiresStopped', '服务没开时手机连不上；先检查端口有没有被别的程序占用。');
         const values = section.settings.get();
         inputControl.checked = values.allowControl !== false;
         inputPair.checked = values.allowPair !== false;
@@ -529,7 +544,7 @@ const mountPanel = (folium, section, container, ctx) => {
             status = await folium.rpc.call('status');
             paint();
         } catch (error) {
-            summary.textContent = '读不到服务状态';
+            summary.textContent = tr('panel.statusError', '读不到服务状态');
             detail.textContent = String(error?.message || error);
         }
     };
@@ -559,36 +574,63 @@ export default function activate(folium) {
 
     const section = folium.registries.settingsSections.register({
         id: 'link',
-        label: { 'zh-CN': '安卓遥控器', en: 'Android Remote' },
+        label: {
+            'zh-CN': '安卓遥控器',
+            'zh-TW': '安卓遙控器',
+            en: 'Android Remote',
+            in: 'Remote Android',
+            vi: 'Điều khiển Android',
+        },
         description: {
             'zh-CN': '把当前播放推给安卓上的 Folia Lite：手机上看歌词、看进度、控制播放和静音。手机和电脑连同一个 Wi-Fi。',
+            'zh-TW': '把目前播放推給安卓上的 Folia Lite：手機上看歌詞、看進度、控制播放和靜音。手機和電腦連同一個 Wi-Fi。',
             en: 'Pushes the current playback to Folia Lite on Android: lyrics, progress, transport and mute over the same Wi-Fi.',
+            in: 'Mengirim pemutaran saat ini ke Folia Lite di Android: lirik, progres, kontrol, dan mute lewat Wi-Fi yang sama.',
+            vi: 'Đẩy nội dung đang phát sang Folia Lite trên Android: lời, tiến trình, điều khiển và tắt tiếng qua cùng một Wi-Fi.',
         },
         settings: [
             {
                 key: 'allowControl',
                 type: 'boolean',
-                label: { 'zh-CN': '允许手机控制播放', en: 'Let the phone control playback' },
+                label: {
+                    'zh-CN': '允许手机控制播放',
+                    'zh-TW': '允許手機控制播放',
+                    en: 'Let the phone control playback',
+                    in: 'Izinkan ponsel mengontrol pemutaran',
+                    vi: 'Cho phép điện thoại điều khiển phát nhạc',
+                },
                 description: {
                     'zh-CN': '关掉后手机只能看歌词和进度，不能暂停、切歌、改音量。',
+                    'zh-TW': '關掉後手機只能看歌詞和進度，不能暫停、切歌、改音量。',
                     en: 'Off: the phone can watch lyrics and progress but not pause, skip or change the volume.',
+                    in: 'Mati: ponsel hanya bisa melihat lirik dan progres, tidak bisa menjeda, melewati, atau mengubah volume.',
+                    vi: 'Tắt: điện thoại chỉ xem được lời và tiến trình, không tạm dừng, chuyển bài hay đổi âm lượng.',
                 },
                 defaultValue: true,
             },
             {
                 key: 'allowPair',
                 type: 'boolean',
-                label: { 'zh-CN': '允许新的手机配对', en: 'Allow new phones to pair' },
+                label: {
+                    'zh-CN': '允许新的手机配对',
+                    'zh-TW': '允許新的手機配對',
+                    en: 'Allow new phones to pair',
+                    in: 'Izinkan ponsel baru melakukan pairing',
+                    vi: 'Cho phép điện thoại mới ghép nối',
+                },
                 description: {
                     'zh-CN': '关掉后已经配对的手机还能用，新的配对码不再生效。',
+                    'zh-TW': '關掉後已經配對的手機還能用，新的配對碼不再生效。',
                     en: 'Off: paired phones keep working, new codes stop working.',
+                    in: 'Mati: ponsel yang sudah dipasangkan tetap berfungsi, kode baru tidak berlaku.',
+                    vi: 'Tắt: điện thoại đã ghép nối vẫn dùng được, mã mới không còn hiệu lực.',
                 },
                 defaultValue: true,
             },
             {
                 key: 'port',
                 type: 'number',
-                label: { 'zh-CN': '端口', en: 'Port' },
+                label: { 'zh-CN': '端口', 'zh-TW': '連接埠', en: 'Port', in: 'Port', vi: 'Cổng' },
                 defaultValue: 45871,
                 min: 1024,
                 max: 65535,
@@ -602,20 +644,26 @@ export default function activate(folium) {
             {
                 key: 'pairCode',
                 type: 'text',
-                label: { 'zh-CN': '配对码', en: 'Pairing code' },
+                label: { 'zh-CN': '配对码', 'zh-TW': '配對碼', en: 'Pairing code', in: 'Kode pairing', vi: 'Mã ghép nối' },
                 description: {
                     'zh-CN': '在手机「设置 → Folia 联动 → 电脑版 → 扫描」后输入这 6 位。',
+                    'zh-TW': '在手機「設定 → Folia 關聯 → 電腦版 → 掃描」後輸入這 6 位。',
                     en: 'Type these 6 digits in Folia Lite: Settings → Folia Link → Desktop → Scan.',
+                    in: 'Ketik 6 digit ini di Folia Lite: Setelan → Tautan Folia → Komputer → Pindai.',
+                    vi: 'Nhập 6 chữ số này trong Folia Lite: Cài đặt → Liên kết Folia → Máy tính → Quét.',
                 },
                 defaultValue: '',
             },
             {
                 key: 'pairUrl',
                 type: 'text',
-                label: { 'zh-CN': '配对链接', en: 'Pairing link' },
+                label: { 'zh-CN': '配对链接', 'zh-TW': '配對連結', en: 'Pairing link', in: 'Tautan pairing', vi: 'Liên kết ghép nối' },
                 description: {
                     'zh-CN': '手机扫面板上的二维码等价于打开这条链接：装了 App 会直接连上，没装就是下载页。',
+                    'zh-TW': '手機掃面板上的 QR Code 等於開啟這條連結：裝了 App 會直接連上，沒裝就是下載頁。',
                     en: 'The QR code opens this link: the app connects, a browser shows the download page.',
+                    in: 'Kode QR membuka tautan ini: aplikasi tersambung, browser menampilkan halaman unduhan.',
+                    vi: 'Mã QR mở liên kết này: ứng dụng kết nối, trình duyệt hiện trang tải xuống.',
                 },
                 defaultValue: '',
             },
@@ -631,7 +679,13 @@ export default function activate(folium) {
     try {
         panelHandle = folium.registries.playerPanelTabs?.register({
             id: 'link',
-            label: { 'zh-CN': '安卓遥控器', en: 'Android Remote' },
+            label: {
+                'zh-CN': '安卓遥控器',
+                'zh-TW': '安卓遙控器',
+                en: 'Android Remote',
+                in: 'Remote Android',
+                vi: 'Điều khiển Android',
+            },
             icon: 'smartphone',
             order: 420,
             mount: (container, ctx) => mountPanel(folium, section, container, ctx),
