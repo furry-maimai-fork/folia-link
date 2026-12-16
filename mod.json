@@ -1,14 +1,26 @@
 {
   "folium": 2,
   "id": "folia-link",
-  "name": "安卓遥控器",
-  "version": "0.2.2",
+  "name": "Folia 多端同步",
+  "version": "0.3.0",
   "author": "furry-maimai-fork",
-  "description": "让电脑上的 Folia 变成手机的第二块屏：在局域网里把曲目、进度、歌词和完整队列推给 Folia Lite，手机上看歌词、拖进度、点队列、控制播放/上下首/静音/音量。只监听局域网，不出公网；手机上装 Folia Lite 扫码即连。",
+  "description": "局域网内电脑和手机互控：电脑和手机都能当被控端或控制端，1 个被控端可同时连接多个控制端。被控端提供播放、歌词、主题、样式和二维码；控制端配对后按权限控制播放，接收或回写歌词/主题/样式；电脑控制端可把歌词投送到 Folia 舞台显示。",
   "main": "index.cjs",
   "client": "client.mjs",
   "locales": "locales",
   "preview": "preview.jpg",
-  "permissions": ["playback.read", "playback.control", "filesystem.data", "visualizer.mode", "visualizer.background", "visualizer.tuning", "visualizer.animationIntensity"],
+  "repository": "https://github.com/furry-maimai-fork/folia-link",
+  "bugs": "https://github.com/furry-maimai-fork/folia-link/issues",
+  "permissions": [
+    "playback.read",
+    "playback.control",
+    "filesystem.data",
+    "visualizer.mode",
+    "visualizer.background",
+    "visualizer.tuning",
+    "visualizer.animationIntensity",
+    "theme.write",
+    "net.fetch"
+  ],
   "folia": ">=0.8.2"
 }
